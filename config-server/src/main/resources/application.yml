@@ -1,0 +1,20 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-server
+  profiles:
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          # Not classpath:/config, which Boot would also load as this server's own config.
+          search-locations: ${CONFIG_SEARCH_LOCATIONS:classpath:/shared-config}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

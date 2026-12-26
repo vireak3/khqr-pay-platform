@@ -1,0 +1,30 @@
+spring:
+  rabbitmq:
+    listener:
+      simple:
+        default-requeue-rejected: false
+
+notification:
+  max-attempts: 4
+  retry-delay: 5s
+  # Webhook endpoint and signing secret per merchant. The demo points at the built-in
+  # mock merchant endpoints of this service.
+  merchants:
+    M-1001:
+      url: http://localhost:${server.port}/mock-merchant/M-1001/webhook
+      secret: whsec-m1001-demo
+    M-1002:
+      url: http://localhost:${server.port}/mock-merchant/M-1002/webhook
+      secret: whsec-m1002-demo
+    M-1003:
+      url: http://localhost:${server.port}/mock-merchant/M-1003/webhook
+      secret: whsec-m1003-demo
+    M-1004:
+      url: http://localhost:${server.port}/mock-merchant/M-1004/webhook
+      secret: whsec-m1004-demo
+
+mock-merchant:
+  # ok: 200, flaky: 503 for the first two attempts of each event, down: always 503.
+  behaviors:
+    M-1003: flaky
+    M-1004: down

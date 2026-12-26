@@ -1,0 +1,17 @@
+spring:
+  r2dbc:
+    url: r2dbc:postgresql://${DB_HOST:localhost}:5432/payment_db
+    username: ${DB_USER:khqr}
+    password: ${DB_PASSWORD:khqr}
+  sql:
+    init:
+      mode: always
+  rabbitmq:
+    # Publisher confirms: an event only counts as published once the broker has it.
+    publisher-confirm-type: simple
+
+khqr:
+  qr-ttl: 5m
+  acquiring-bank: Demo Bank
+  # Exposes /api/sandbox/pay/{md5}, which plays the bank's side. Never enable in production.
+  sandbox-enabled: ${SANDBOX_ENABLED:true}

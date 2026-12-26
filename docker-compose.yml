@@ -1,0 +1,128 @@
+name: khqr-pay
+
+x-service-env: &service-env
+  CONFIG_SERVER_URL: http://config-server:8888
+  DB_HOST: postgres
+  DB_USER: khqr
+  DB_PASSWORD: khqr
+  RABBIT_HOST: rabbitmq
+  RABBIT_USER: khqr
+  RABBIT_PASSWORD: khqr
+  REDIS_HOST: redis
+  BAKONG_CALLBACK_SECRET: ${BAKONG_CALLBACK_SECRET:-dev-only-callback-secret-change-me}
+  SANDBOX_ENABLED: "true"
+  JAVA_OPTS: -XX:MaxRAMPercentage=75 -Xss512k
+
+x-java-health: &java-health
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 40s
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: khqr
+      POSTGRES_PASSWORD: khqr
+      POSTGRES_DB: khqr
+    volumes:
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U khqr"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: khqr
+      RABBITMQ_DEFAULT_PASS: khqr
+    ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 20
+
+  config-server:
+    build: { context: ., args: { MODULE: config-server } }
+    ports: ["127.0.0.1:8888:8888"]
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "curl", "-fs", "http://localhost:8888/actuator/health"]
+
+  payment-service:
+    build: { context: ., args: { MODULE: payment-service } }
+    environment: *service-env
+    ports: ["127.0.0.1:8081:8081"]
+    depends_on:
+      config-server: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "curl", "-fs", "http://localhost:8081/actuator/health/readiness"]
+
+  settlement-service:
+    build: { context: ., args: { MODULE: settlement-service } }
+    environment: *service-env
+    ports: ["127.0.0.1:8082:8082"]
+    depends_on:
+      config-server: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "curl", "-fs", "http://localhost:8082/actuator/health/readiness"]
+
+  notification-service:
+    build: { context: ., args: { MODULE: notification-service } }
+    environment: *service-env
+    ports: ["127.0.0.1:8083:8083"]
+    depends_on:
+      config-server: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "curl", "-fs", "http://localhost:8083/actuator/health/readiness"]
+
+  gateway:
+    build: { context: ., args: { MODULE: gateway } }
+    environment:
+      <<: *service-env
+      PAYMENT_SERVICE_URL: http://payment-service:8081
+      SETTLEMENT_SERVICE_URL: http://settlement-service:8082
+      NOTIFICATION_SERVICE_URL: http://notification-service:8083
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      config-server: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health/readiness"]
+
+  dashboard:
+    build: ./dashboard
+    ports: ["127.0.0.1:3000:80"]
+    depends_on:
+      gateway: { condition: service_healthy }
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["127.0.0.1:9090:9090"]
+
+volumes:
+  pgdata:

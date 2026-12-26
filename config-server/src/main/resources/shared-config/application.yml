@@ -1,0 +1,32 @@
+# Shared by every service. Placeholders are resolved by each client, so the same file
+# works locally (defaults) and in Docker Compose (environment variables).
+spring:
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: 5672
+    username: ${RABBIT_USER:khqr}
+    password: ${RABBIT_PASSWORD:khqr}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: 6379
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+khqr:
+  # Shared secret the (mock) Bakong side signs payment callbacks with.
+  callback-secret: ${BAKONG_CALLBACK_SECRET:dev-only-callback-secret-change-me}
