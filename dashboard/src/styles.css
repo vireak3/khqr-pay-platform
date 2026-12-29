@@ -460,3 +460,10 @@ td {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+.demo-note {
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 0 24px 28px;
+}

@@ -37,6 +37,9 @@ export default function App() {
         {tab === "settlement" && <Settlement />}
         {tab === "notifications" && <Notifications />}
       </main>
+      <footer className="demo-note">
+        Demo with simulated payments. Not connected to Bakong or any bank.
+      </footer>
     </div>
   );
 }
